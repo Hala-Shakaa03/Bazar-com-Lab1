@@ -12,6 +12,7 @@ def get_connection():
 
 
 def init_db():
+
     with get_connection() as connection:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS orders (
@@ -23,3 +24,32 @@ def init_db():
             )
         """)
         connection.commit()
+
+
+
+def save_order(book_id, quantity, status="success"):
+    if not isinstance(book_id, int) or book_id <= 0:
+        raise ValueError("Invalid book ID")
+
+    if not isinstance(quantity, int) or quantity <= 0:
+        raise ValueError("Quantity must be positive")
+
+    conn = get_connection()
+
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            INSERT INTO orders (book_id, quantity, status)
+            VALUES (?, ?, ?)
+            """,
+            (book_id, quantity, status)
+        )
+
+        conn.commit()
+        return cursor.lastrowid
+
+    finally:
+        conn.close()
+
