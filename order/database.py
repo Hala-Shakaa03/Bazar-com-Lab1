@@ -12,8 +12,9 @@ def get_connection():
 
 
 def init_db():
+    connection = get_connection()
 
-    with get_connection() as connection:
+    try:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS orders (
                 order_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,6 +26,8 @@ def init_db():
         """)
         connection.commit()
 
+    finally:
+        connection.close()
 
 
 def save_order(book_id, quantity, status="success"):
@@ -52,4 +55,3 @@ def save_order(book_id, quantity, status="success"):
 
     finally:
         conn.close()
-
