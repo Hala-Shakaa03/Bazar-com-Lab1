@@ -1,0 +1,17 @@
+
+FROM python:3.13-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py database.py catalog_client.py ./
+
+EXPOSE 5002
+
+ENV CATALOG_URL=http://catalog:5001
+
+CMD ["python", "app.py"]
+
