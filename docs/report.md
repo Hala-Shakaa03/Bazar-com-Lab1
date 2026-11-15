@@ -1,10 +1,8 @@
-﻿# Bazar.com â€” Distributed Online Bookstore
-## Distributed Operating Systems Lab 1 â€” Design and Test Report
-
+﻿# Bazar.com - Distributed Online Bookstore
+## Distributed Operating Systems Lab 1 - Design and Test Report
 - **Team members:** Hala and Yamama
 - **Repository:** https://github.com/Hala-Shakaa03/Bazar-com-Lab1
-**Integrated branch:** `integration`
-
+**Final submission branch:** `main`
 ### 1. Project Overview
 
 Bazar.com is a distributed online bookstore implemented with three independent Python Flask microservices. The system supports book searches, book information retrieval, and purchases through RESTful HTTP endpoints using JSON. Docker Compose starts the services as separate containers and connects them through a shared container network. SQLite provides persistent storage for book inventory and purchase records.
@@ -76,7 +74,7 @@ The integrated system was exercised through the frontend HTTP API and direct dat
 | Unknown book information (`/info/99`) | Returned **404**, `Book not found` |
 | Concurrent purchases | Eight simultaneous requests for five copies: **5 successes (201), 3 rejections (409)** |
 | Inventory after concurrency test | Book 3 stock was **0**, not negative |
-| Orders after concurrency test | Five separate successful book-3 order rows (order IDs 2â€“6); six total orders including book 2 |
+| Orders after concurrency test | Five separate successful book-3 order rows (order IDs 2-6); six total orders including book 2 |
 | Persistence after rebuilding containers | Book 2 stock remained 4; book 3 remained 0; six orders remained saved |
 | Rollback unit test | Mocked order-save failure caused the application to call `restore_stock(2, 1)` and return **500** |
 | Compensation failure unit test | A mocked failed restoration returned `stock_restored: false` and generated a critical log entry |
