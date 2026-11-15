@@ -1,0 +1,55 @@
+
+Bazar.com - Program Output
+Integration Testing - November 15, 2026
+
+1. Docker Services
+Command: docker compose ps
+Result:
+Catalog  - Port 5001 - Up
+Order    - Port 5002 - Up
+Frontend - Port 5000 - Up
+
+2. Book Information (Before Purchase)
+Request: GET http://127.0.0.1:5000/info/2
+Response:
+{
+  "price": 50.0,
+  "quantity": 5,
+  "title": "RPCs for Noobs."
+}
+
+3. Purchase Book
+Request: POST http://127.0.0.1:5000/purchase/2
+Request Body:
+{"quantity": 1}
+
+Response:
+{
+  "book_id": 2,
+  "message": "Purchase successful",
+  "order_id": 1,
+  "quantity": 1,
+  "status": "success"
+}
+
+4. Book Information (After Purchase)
+Request: GET http://127.0.0.1:5000/info/2
+Response:
+{
+  "price": 50.0,
+  "quantity": 4,
+  "title": "RPCs for Noobs."
+}
+
+5. Order Database Verification
+Query:
+SELECT order_id, book_id, quantity, status FROM orders;
+
+Result:
+[(1, 2, 1, 'success')]
+
+Summary:
+- Frontend successfully communicated with Catalog and Order.
+- Purchase completed successfully.
+- Book stock decreased from 5 to 4.
+- Order was saved successfully in SQLite.
