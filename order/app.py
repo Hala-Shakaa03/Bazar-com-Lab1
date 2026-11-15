@@ -3,10 +3,10 @@ from flask import Flask, jsonify, request
 
 try:
     from .database import init_db, save_order
-    from .catalog_client import get_book, decrease_stock
+    from .catalog_client import get_book, decrease_stock, restore_stock
 except ImportError:
     from database import init_db, save_order
-    from catalog_client import get_book, decrease_stock
+    from catalog_client import get_book, decrease_stock, restore_stock
 
 app = Flask(__name__)
 
@@ -56,10 +56,21 @@ def purchase(book_id):
 
     try:
         order_id = save_order(book_id, quantity)
+
     except Exception:
         app.logger.exception("Failed to save order")
+
+        restored = restore_stock(book_id, quantity)
+
+        if not restored:
+            app.logger.error(
+                "CRITICAL: Stock restoration failed for book %s",
+                book_id
+            )
+
         return jsonify({
-            "error": "Stock updated but order could not be saved"
+            "error": "Failed to save order",
+            "stock_restored": restored
         }), 500
 
     return jsonify({

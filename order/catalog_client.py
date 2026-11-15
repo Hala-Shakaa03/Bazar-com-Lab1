@@ -61,3 +61,21 @@ def decrease_stock(book_id, quantity=1):
             "success": False,
             "error": "Invalid response from Catalog"
         }
+
+def restore_stock(book_id, quantity=1):
+    if type(quantity) is not int or quantity <= 0:
+        raise ValueError("Quantity must be positive")
+
+    try:
+        response = requests.put(
+            f"{CATALOG_URL}/update/{book_id}",
+            json={"quantity_delta": quantity},
+            timeout=5
+        )
+
+        response.raise_for_status()
+        return True
+
+    except requests.exceptions.RequestException as error:
+        print(f"Stock restoration failed: {error}")
+        return False
