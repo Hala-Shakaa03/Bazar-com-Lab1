@@ -72,8 +72,10 @@ def purchase(book_id):
             "error": "Failed to save order",
             "stock_restored": restored
         }), 500
+    print(f"bought book {book['title']}", flush=True)
 
     return jsonify({
+        
         "message": "Purchase successful",
         "order_id": order_id,
         "book_id": book_id,

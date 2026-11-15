@@ -53,3 +53,20 @@ Summary:
 - Purchase completed successfully.
 - Book stock decreased from 5 to 4.
 - Order was saved successfully in SQLite.
+6. Search Books by Topic
+Request: GET http://127.0.0.1:5000/search/distributed%20systems
+
+Response:
+[
+  {
+    "id": 1,
+    "title": "How to get a good grade in DOS in 40 minutes a day."
+  },
+  {
+    "id": 2,
+    "title": "RPCs for Noobs."
+  }
+]
+
+Result:
+Search returned 2 books matching the topic "distributed systems".
