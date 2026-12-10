@@ -1,4 +1,3 @@
-
 services:
 
   catalog:
@@ -7,10 +6,21 @@ services:
       - "127.0.0.1:5001:5001"
     environment:
       CATALOG_DB_PATH: /app/data/catalog.db
+      REPLICA_ID: catalog1
+      PEER_CATALOG_URL: http://catalog2:5001
     volumes:
       - catalog_data:/app/data
 
-
+  catalog2:
+    build: ./catalog
+    ports:
+      - "127.0.0.1:5003:5001"
+    environment:
+      CATALOG_DB_PATH: /app/data/catalog.db
+      REPLICA_ID: catalog2
+      PEER_CATALOG_URL: http://catalog:5001
+    volumes:
+      - catalog2_data:/app/data
 
   order:
     build: ./order
@@ -23,7 +33,6 @@ services:
       - order_data:/app/data
     depends_on:
       - catalog
-
 
   frontend:
     build: ./frontend
@@ -38,4 +47,5 @@ services:
 
 volumes:
   catalog_data:
+  catalog2_data:
   order_data:
