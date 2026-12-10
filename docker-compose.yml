@@ -31,10 +31,28 @@ services:
     environment:
       CATALOG_URL: http://catalog:5001
       ORDER_DB_PATH: /app/data/orders.db
+      REPLICA_ID: order1
+      PEER_ORDER_URL: http://order2:5002
     volumes:
       - order_data:/app/data
     depends_on:
       - catalog
+      - catalog2
+
+  order2:
+    build: ./order
+    ports:
+      - "127.0.0.1:5004:5002"
+    environment:
+      CATALOG_URL: http://catalog2:5001
+      ORDER_DB_PATH: /app/data/orders.db
+      REPLICA_ID: order2
+      PEER_ORDER_URL: http://order:5002
+    volumes:
+      - order2_data:/app/data
+    depends_on:
+      - catalog
+      - catalog2
 
   frontend:
     build: ./frontend
@@ -43,11 +61,16 @@ services:
     environment:
       CATALOG_URL: http://catalog:5001
       ORDER_URL: http://order:5002
+      CATALOG_URLS: "http://catalog:5001,http://catalog2:5001"
+      ORDER_URLS: "http://order:5002,http://order2:5002"
     depends_on:
       - catalog
+      - catalog2
       - order
+      - order2
 
 volumes:
   catalog_data:
   catalog2_data:
   order_data:
+  order2_data:
