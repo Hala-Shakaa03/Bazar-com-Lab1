@@ -9,8 +9,19 @@ app = Flask(__name__)
 
 REPLICA_ID = os.environ.get("REPLICA_ID", "catalog1")
 PEER_CATALOG_URL = os.environ.get("PEER_CATALOG_URL")
+FRONTEND_URL = os.environ.get("FRONTEND_URL")
 
 write_lock = Lock()
+
+
+# Send cache invalidation before database updates
+def invalidate_cache(item_id):
+    if FRONTEND_URL:
+        response = requests.post(
+            f"{FRONTEND_URL}/invalidate/{item_id}",
+            timeout=5
+        )
+        response.raise_for_status()
 
 
 @app.route("/health", methods=["GET"])
@@ -138,7 +149,7 @@ def update_book(item_id):
             response = requests.put(
                 f"{PEER_CATALOG_URL}/update/{item_id}",
                 json=data,
-                timeout=15
+                timeout=30
             )
 
             return jsonify(response.json()), response.status_code
@@ -175,6 +186,18 @@ def update_book(item_id):
 
             else:
                 price = new_price
+
+            # Invalidate cached data before writing
+            try:
+                invalidate_cache(item_id)
+
+            except requests.RequestException:
+
+                conn.rollback()
+
+                return jsonify({
+                    "error": "Cache invalidation failed"
+                }), 503
 
             conn.execute(
                 "UPDATE books SET quantity = ?, price = ? WHERE id = ?",

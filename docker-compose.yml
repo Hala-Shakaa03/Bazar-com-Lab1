@@ -8,6 +8,7 @@ services:
       CATALOG_DB_PATH: /app/data/catalog.db
       REPLICA_ID: catalog1
       PEER_CATALOG_URL: http://catalog2:5001
+      FRONTEND_URL: http://frontend:5000
     volumes:
       - catalog_data:/app/data
 
@@ -19,6 +20,7 @@ services:
       CATALOG_DB_PATH: /app/data/catalog.db
       REPLICA_ID: catalog2
       PEER_CATALOG_URL: http://catalog:5001
+      FRONTEND_URL: http://frontend:5000
     volumes:
       - catalog2_data:/app/data
 
