@@ -25,15 +25,16 @@ def get_book(book_id):
         print("Catalog returned invalid JSON")
         return None
 
+
 def decrease_stock(book_id, quantity=1):
-    if not isinstance(quantity, int) or quantity <= 0:
+    if type(quantity) is not int or quantity <= 0:
         raise ValueError("Quantity must be positive")
 
     try:
         response = requests.put(
             f"{CATALOG_URL}/update/{book_id}",
             json={"quantity_delta": -quantity},
-            timeout=5
+            timeout=(3, 30)
         )
 
         if response.status_code == 409:
@@ -62,6 +63,7 @@ def decrease_stock(book_id, quantity=1):
             "error": "Invalid response from Catalog"
         }
 
+
 def restore_stock(book_id, quantity=1):
     if type(quantity) is not int or quantity <= 0:
         raise ValueError("Quantity must be positive")
@@ -70,7 +72,7 @@ def restore_stock(book_id, quantity=1):
         response = requests.put(
             f"{CATALOG_URL}/update/{book_id}",
             json={"quantity_delta": quantity},
-            timeout=5
+            timeout=(3, 30)
         )
 
         response.raise_for_status()

@@ -1,4 +1,3 @@
-
 import os
 import sqlite3
 from pathlib import Path
@@ -35,7 +34,18 @@ def init_db():
              "undergraduate school", 5, 60),
 
             (4, "Cooking for the Impatient Undergrad.",
-             "undergraduate school", 5, 30)
+             "undergraduate school", 5, 30),
+
+            # New books for Lab 2
+
+            (5, "How to finish Project 3 on time",
+             "distributed systems", 5, 45),
+
+            (6, "Why theory classes are so hard.",
+             "undergraduate school", 5, 35),
+
+            (7, "Spring in the Pioneer Valley",
+             "undergraduate school", 5, 25)
         ]
 
         conn.executemany("""

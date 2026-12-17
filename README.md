@@ -1,6 +1,7 @@
 
 # Bazar.com — Distributed Online Bookstore
-
+> This repository contains both Lab 1 and Lab 2 of the Bazar.com distributed bookstore.
+> The original sections describe the Lab 1 baseline. The Lab 2 extensions are documented below.
 ## Project Overview
 
 Bazar.com is a distributed online bookstore developed using a microservices architecture.
@@ -212,3 +213,135 @@ Failures during network communication or compensation may require manual reconci
 ## Repository
 
 https://github.com/Hala-Shakaa03/Bazar-com-Lab1
+
+
+---
+
+## Lab 2 — Replication, Caching and Consistency
+
+Lab 2 extends the original Bazar.com application with service replication,
+round-robin load balancing, frontend caching, and replica consistency.
+
+### Team Contributions
+
+- Yamama: Catalog replication, initial synchronization, database expansion,
+  cache invalidation integration, Docker configuration, and documentation.
+- Hala: Order replication, automatic recovery, frontend caching,
+  load balancing, integration testing, and performance measurements.
+- Final integration and validation: Collaborative work.
+
+### Lab 2 Architecture
+
+The application consists of five Docker containers:
+
+| Service | Host Port |
+|---------|-----------|
+| Frontend | 5000 |
+| Catalog 1 | 5001 |
+| Catalog 2 | 5003 |
+| Order 1 | 5002 |
+| Order 2 | 5004 |
+
+### Implemented Features
+
+- Extended catalog containing seven books.
+- Primary-secondary Catalog replication.
+- Initial synchronization between Catalog replicas.
+- Order replication with duplicate prevention and conflict detection.
+- Persistent retry queue and automatic Order replication recovery.
+- Round-robin load balancing across Catalog and Order replicas.
+- In-memory frontend caching.
+- Server-push cache invalidation and completion notifications.
+- Cache consistency protection during updates.
+- Separate persistent SQLite databases for backend replicas.
+
+### Running Lab 2
+
+Start Docker Desktop, then run:
+
+```bash
+docker compose -p bazar-lab2 up -d --build
+```
+
+Check the running containers:
+
+```bash
+docker compose -p bazar-lab2 ps
+```
+
+Check service availability:
+
+```bash
+curl http://localhost:5000/health
+curl http://localhost:5001/health
+curl http://localhost:5003/health
+curl http://localhost:5002/health
+curl http://localhost:5004/health
+```
+
+### Testing Cache Behavior
+
+```bash
+curl -i http://localhost:5000/info/5
+curl -i http://localhost:5000/info/5
+```
+
+For an initially uncached book, the expected cache headers are
+X-Cache: MISS followed by X-Cache: HIT.
+
+### Testing a Purchase
+
+```bash
+curl -X POST http://localhost:5000/purchase/5 \
+  -H "Content-Type: application/json" \
+  -d '{"quantity":1}'
+```
+
+The purchase requires available stock and running backend services.
+
+Verify Catalog consistency:
+
+```bash
+curl http://localhost:5001/info/5
+curl http://localhost:5003/info/5
+```
+
+### Performance Evaluation
+
+Five benchmark experiments were conducted using 50 runs per comparison.
+
+| Measurement | Average |
+|-------------|---------|
+| Cache MISS | 49.904 ms |
+| Cache HIT | 27.451 ms |
+| Cache response time reduction | 44.99% |
+| Duplicate replication acknowledgment | 32.900 ms |
+| Local SQLite write | 22.325 ms |
+| Replicated write | 88.726 ms |
+| Additional write latency | 66.401 ms |
+| End-to-end purchase response time | 331.745 ms |
+| Cache invalidation | 28.216 ms |
+| Cache invalidation completion | 36.640 ms |
+| Actual Catalog update | 146.271 ms |
+
+All 50 purchases in the purchase benchmark succeeded.
+
+The isolated write benchmark does not represent a complete purchase.
+Notification timings were measured separately from the actual Catalog update.
+
+### Lab 2 Limitations
+
+- Catalog writes depend on the primary replica.
+- Order replicas may temporarily differ while replication is pending.
+- Catalog replication failures may require manual recovery.
+- The system does not guarantee fully atomic distributed transactions.
+- Performance results represent the local test environment.
+
+### Lab 2 Documentation
+
+- [Design Report](docs/Lab2_Design_Report.pdf)
+- [Performance Report](docs/Lab2_Performance_Report.pdf)
+- [Program Output](docs/Lab2_Program_Output.txt)
+- [Raw Performance Data](docs/lab2_performance_data/)
+
+The original Lab 1 documentation is preserved in the docs directory.
