@@ -1,0 +1,335 @@
+BAZAR.COM - LAB 2 | PROGRAM OUTPUT
+Distributed Operating Systems, Fall 2026
+
+Selected command/result excerpts from both team members are compiled
+below. Some command lines are abbreviated; these are not a continuous raw
+terminal transcript. The new performance-test outputs are recorded in
+sections 7 and 8.
+
+1. Docker deployment (service status; selected fields from docker compose ps)
+catalog    Up 2 minutes   127.0.0.1:5001->5001/tcp
+catalog2   Up 2 minutes   127.0.0.1:5003->5001/tcp
+frontend   Up 4 seconds   127.0.0.1:5000->5000/tcp
+order      Up 4 seconds   127.0.0.1:5002->5002/tcp
+order2     Up 4 seconds   127.0.0.1:5004->5002/tcp
+
+2. Health checks and catalog books
+$ curl http://localhost:5001/health
+{"replica":"catalog1","service":"catalog","status":"running"}
+$ curl http://localhost:5003/health
+{"replica":"catalog2","service":"catalog","status":"running"}
+
+$ curl http://localhost:5001/sync
+[[1,"How to get a good grade in DOS in 40 minutes a day.","distributed systems",5,40.0],[2,"RPCs for Noobs.","distributed systems",5,50.0],[3,"Xen and the Art of Surviving Undergraduate School.","undergraduate school",5,60.0],[4,"Cooking for the Impatient Undergrad.","undergraduate school",5,30.0],[5,"How to finish Project 3 on time","distributed systems",5,45.0],[6,"Why theory classes are so hard.","undergraduate school",5,35.0],[7,"Spring in the Pioneer Valley","undergraduate school",5,25.0]]
+
+$ curl "http://localhost:5001/search/distributed%20systems"
+[{"id":1,"title":"How to get a good grade in DOS in 40 minutes a day."},{"id":2,"title":"RPCs for Noobs."},{"id":5,"title":"How to finish Project 3 on time"}]
+$ curl "http://localhost:5003/search/distributed%20systems"
+[{"id":1,"title":"How to get a good grade in DOS in 40 minutes a day."},{"id":2,"title":"RPCs for Noobs."},{"id":5,"title":"How to finish Project 3 on time"}]
+$ curl -i http://localhost:5001/info/99
+HTTP/1.1 404 NOT FOUND
+{"error":"Book not found"}
+
+3. Initial synchronization (controlled mismatch)
+$ curl -X PUT http://localhost:5003/replicate/5 -H "Content-Type: application/json" -d '{"quantity":2,"price":45}'
+{"message":"Replication successful","replica":"catalog2"}
+$ curl http://localhost:5001/info/5
+{"price":45.0,"quantity":5,"title":"How to finish Project 3 on time"}
+$ curl http://localhost:5003/info/5
+{"price":45.0,"quantity":2,"title":"How to finish Project 3 on time"}
+$ docker compose -p bazar-lab2 restart catalog2
+$ docker compose -p bazar-lab2 logs --tail=15 catalog2
+catalog2-1  | Initial catalog synchronization successful
+$ curl http://localhost:5003/info/5
+{"price":45.0,"quantity":5,"title":"How to finish Project 3 on time"}
+
+4. Cache HIT, MISS, invalidation and refresh (selected headers)
+$ curl -i http://localhost:5000/info/5
+HTTP/1.1 200 OK
+X-Cache: MISS
+X-Backend-Replica: http://catalog:5001
+{"price":45.0,"quantity":5,"title":"How to finish Project 3 on time"}
+$ curl -i http://localhost:5000/info/5
+HTTP/1.1 200 OK
+X-Cache: HIT
+{"price":45.0,"quantity":5,"title":"How to finish Project 3 on time"}
+$ curl -X PUT http://localhost:5001/update/5 -H "Content-Type: application/json" -d '{"quantity_delta":-1}'
+{"cache_completed":true,"id":5,"message":"Book updated successfully","price":45.0,"quantity":4}
+$ curl -i http://localhost:5000/info/5
+HTTP/1.1 200 OK
+X-Cache: MISS
+X-Backend-Replica: http://catalog2:5001
+{"price":45.0,"quantity":4,"title":"How to finish Project 3 on time"}
+$ curl -i http://localhost:5000/info/5
+HTTP/1.1 200 OK
+X-Cache: HIT
+{"price":45.0,"quantity":4,"title":"How to finish Project 3 on time"}
+
+5. Catalog failure and manual recovery (selected headers)
+$ docker compose -p bazar-lab2 stop catalog2
+$ curl -i -X PUT http://localhost:5001/update/5 -H "Content-Type: application/json" -d '{"quantity_delta":1}'
+HTTP/1.1 503 SERVICE UNAVAILABLE
+{"error":"Update or replication failed","recovery_required":true}
+$ curl -i http://localhost:5000/info/5
+HTTP/1.1 503 SERVICE UNAVAILABLE
+{"error":"Book update in progress"}
+$ docker compose -p bazar-lab2 start catalog2
+$ curl http://localhost:5003/health
+{"replica":"catalog2","service":"catalog","status":"running"}
+$ curl -X POST http://localhost:5001/recover/5
+{"message":"Book recovered successfully"}
+$ curl -i http://localhost:5000/info/5
+HTTP/1.1 200 OK
+X-Cache: MISS
+X-Backend-Replica: http://catalog:5001
+{"price":45.0,"quantity":4,"title":"How to finish Project 3 on time"}
+$ curl -X PUT http://localhost:5001/update/5 -H "Content-Type: application/json" -d '{"quantity_delta":1}'
+{"cache_completed":true,"id":5,"message":"Book updated successfully","price":45.0,"quantity":5}
+$ curl http://localhost:5001/info/5
+{"price":45.0,"quantity":5,"title":"How to finish Project 3 on time"}
+$ curl http://localhost:5003/info/5
+{"price":45.0,"quantity":5,"title":"How to finish Project 3 on time"}
+
+
+6. Hala's recorded terminal outputs (selected verbatim excerpts)
+   The excerpts below were supplied by the team. They
+   document separate test runs; they are not a single continuous terminal
+   session. Their paths and quantities refer to the persistent Docker data.
+
+6.1 Initial catalog synchronization on Hala's Docker setup
+$ docker compose ps
+catalog     Up   127.0.0.1:5001->5001/tcp
+catalog2    Up   127.0.0.1:5003->5001/tcp
+frontend    Up   127.0.0.1:5000->5000/tcp
+order       Up   127.0.0.1:5002->5002/tcp
+order2      Up   127.0.0.1:5004->5002/tcp
+
+$ 1..7 | ForEach-Object { ...compare /info/$id on both catalogs... }
+Book 1: MATCH | Quantity = 5
+Book 2: MATCH | Quantity = 4
+Book 3: MATCH | Quantity = 0
+Book 4: MATCH | Quantity = 5
+Book 5: MATCH | Quantity = 5
+Book 6: MATCH | Quantity = 5
+Book 7: MATCH | Quantity = 5
+
+6.2 End-to-end purchase routed to Order 1
+$ Invoke-WebRequest -Uri 'http://127.0.0.1:5000/purchase/1' -Method POST -ContentType 'application/json' -Body '{"quantity":1}' -UseBasicParsing
+Purchase Status: 201
+Order Backend: http://order:5002
+Response: {"book_id":1,"message":"Purchase successful","order_id":8,"quantity":1,"replicated":true,"status":"success"}
+
+$ ...GET /info/1 on Catalog 1 and Catalog 2...
+Catalog 1 Quantity: 4
+Catalog 2 Quantity: 4
+
+$ ...query SQLite orders table and pending queue in Order 1...
+Order 1 Count: 7
+Latest Order: {'order_id': 8, 'book_id': 1, 'quantity': 1, 'status': 'success', 'replication_key': 'e4c9c068-7fc3-4879-94fa-ac9b5eefbf24'}
+Pending: 0
+
+$ ...query SQLite orders table and pending queue in Order 2...
+Order 2 Count: 7
+Latest Order: {'order_id': 8, 'book_id': 1, 'quantity': 1, 'status': 'success', 'replication_key': 'e4c9c068-7fc3-4879-94fa-ac9b5eefbf24'}
+Pending: 0
+
+$ ...GET /info/1 via Frontend twice after purchase...
+First Cache: MISS
+Second Cache: HIT
+Book Quantity: 4
+
+6.3 End-to-end purchase routed to Order 2; round-robin verification
+$ Invoke-WebRequest -Uri 'http://127.0.0.1:5000/purchase/4' -Method POST -ContentType 'application/json' -Body '{"quantity":1}' -UseBasicParsing
+Purchase Status: 201
+Order Backend: http://order2:5002
+Response: {"book_id":4,"message":"Purchase successful","order_id":9,"quantity":1,"replicated":true,"status":"success"}
+
+$ ...GET /info/4 on Catalog 1 and Catalog 2...
+Catalog 1 Quantity: 4
+Catalog 2 Quantity: 4
+
+$ ...query SQLite on Order 1...
+Order 1 Count: 8
+Latest: {'book_id': 4, 'quantity': 1, 'status': 'success', 'replication_key': 'df6d61f0-9ceb-4d01-8ce6-8ce0390633d6'}
+Pending: 0
+
+$ ...query SQLite on Order 2...
+Order 2 Count: 8
+Latest: {'book_id': 4, 'quantity': 1, 'status': 'success', 'replication_key': 'df6d61f0-9ceb-4d01-8ce6-8ce0390633d6'}
+Pending: 0
+
+$ ...GET /info/4 via Frontend twice...
+First Cache: MISS
+Second Cache: HIT
+Quantity: 4
+
+6.4 Automatic Order Recovery: missing order inserted on return of Order 2
+$ docker compose stop order2
+$ ...save_order(1, 1, 'recovery_test') on Order 1...
+Test Key: a9459438-f7dd-4880-a32c-ea54a49ed521
+$ ...get_pending_orders() on Order 1...
+Pending: 1
+$ docker compose start order2
+$ Start-Sleep -Seconds 20
+$ ...get_pending_orders() on Order 1...
+Pending after recovery: 0
+$ ...SELECT replication_key, book_id, quantity, status FROM orders WHERE replication_key=? on Order 2...
+Matching orders: 1
+Order data: [{'replication_key': 'a9459438-f7dd-4880-a32c-ea54a49ed521', 'book_id': 1, 'quantity': 1, 'status': 'recovery_test'}]
+
+$ ...DELETE test order by unique replication_key and status in Order 1...
+Order 1 deleted: 1
+Remaining orders: 6
+$ ...DELETE test order by unique replication_key and status in Order 2...
+Order 2 deleted: 1
+Remaining orders: 6
+
+6.5 Duplicate prevention after connection recovery
+$ ...SELECT COUNT(*) FROM orders WHERE replication_key = 'legacy-order1-1' on Order 2...
+Total orders: 6
+Test key count: 1
+
+6.6 Cache invalidation and refresh in live Docker
+$ Invoke-RestMethod -Uri 'http://127.0.0.1:5000/invalidate/1' -Method POST
+book_id message           removed update_in_progress
+------- -------           ------- ------------------
+      1 Cache invalidated    True               True
+$ ...GET /info/1 while update_in_progress...
+HTTP Status: 503
+$ Invoke-RestMethod -Uri 'http://127.0.0.1:5000/invalidate/1/complete' -Method POST
+book_id message
+------- -------
+      1 Cache invalidation completed
+$ ...GET /info/1 after completion, twice...
+Status: 200
+Cache: MISS
+Status: 200
+Cache: HIT
+
+6.7 Local Python test output
+$ .\.venv\Scripts\python.exe tests\test_frontend_cache.py
+Cache MISS test PASSED
+Cache HIT test PASSED
+Cache Invalidation test PASSED
+Cache Refresh test PASSED
+All frontend cache tests PASSED
+
+$ .\.venv\Scripts\python.exe tests\test_cache_race.py
+Stale Data Protection test PASSED
+
+$ .\.venv\Scripts\python.exe tests\test_order_recovery.py
+Persistent Queue Creation PASSED
+Replication Failure Handling PASSED
+Persistent Queue Storage PASSED
+Automatic Retry Logic PASSED
+Order Data Preservation PASSED
+All Order Recovery Tests PASSED
+
+6.8 Performance measurements reported by Hala (50 runs each)
+$ ...run benchmark_cache.py...
+Runs: 50
+MISS Average: 49.904 ms
+HIT Average: 27.451 ms
+MISS Median: 46.005 ms
+HIT Median: 24.478 ms
+Improvement: 44.99 %
+
+$ ...run benchmark_replication.py...
+Runs: 50
+Health Average: 27.878 ms
+Replication Average: 32.9 ms
+Health Median: 25.635 ms
+Replication Median: 31.141 ms
+Health P95: 44.46 ms
+Replication P95: 51.856 ms
+
+$ ...run benchmark_replication_write.py...
+Runs: 50
+Local Average: 22.325 ms
+Replicated Average: 88.726 ms
+Local Median: 18.529 ms
+Replicated Median: 73.192 ms
+Additional Write Latency: 66.401 ms
+Temporary databases cleaned automatically
+
+6.9 Version control (final integrated branch reported by Hala)
+$ git push origin hala-lab2
+To https://github.com/Hala-Shakaa03/Bazar-com-Lab1.git
+   cfa150b..3fc6323  hala-lab2 -> hala-lab2
+$ git status -sb
+## hala-lab2...origin/hala-lab2
+
+NOTES ON TEST EVIDENCE
+- Some command lines above are deliberately abbreviated with '...' while
+  the result lines are copied from the supplied terminal outputs. Do not
+  describe the abbreviated lines as an unedited full console transcript.
+- The additional performance results and evidence are in sections 7 and 8
+  below. The six 50-run datasets accompany the performance report.
+- The two purchase operations are real updates to persistent Docker volumes.
+  Test data cleanup performed earlier applied only to recovery_test records.
+
+
+7. Hala - isolated Docker performance environment and purchase latency (recorded terminal results)
+$ docker compose -p bazar-perf -f "$perfFile" ps
+catalog   Up  127.0.0.1:5101->5001/tcp
+catalog2  Up  127.0.0.1:5103->5001/tcp
+frontend  Up  127.0.0.1:5100->5000/tcp
+order     Up  127.0.0.1:5102->5002/tcp
+order2    Up  127.0.0.1:5104->5002/tcp
+
+$ Invoke-RestMethod "http://127.0.0.1:5100/health"
+catalog_replicas order_replicas service  status
+---------------- -------------- -------  -------
+2                2              frontend running
+
+$ .\.venv\Scripts\python.exe -m py_compile "$perfDir\benchmark_purchase.py"
+(no output; syntax compilation succeeded)
+$ .\.venv\Scripts\python.exe "$perfDir\benchmark_purchase.py"
+Run 1: 793.136 ms | http://order:5002
+Run 2: 354.089 ms | http://order2:5002
+... 46 intermediate successful run lines omitted ...
+Run 49: 272.372 ms | http://order:5002
+Run 50: 457.873 ms | http://order2:5002
+Successful Purchases: 50
+Average Purchase Response Time: 331.745 ms
+Median: 291.921 ms
+P95: 700.521 ms
+Stock restored to: 5
+Saved: C:\Users\User\Desktop\BazarCom\Lab2-Performance\purchase_benchmark.csv
+
+$ docker compose -p bazar-perf -f "$perfFile" exec order python -c "...SELECT COUNT(*), get_pending_orders()..."
+Order 1 Count: 50
+Pending: 0
+$ docker compose -p bazar-perf -f "$perfFile" exec order2 python -c "...SELECT COUNT(*), get_pending_orders()..."
+Order 2 Count: 50
+Pending: 0
+$ ...GET /info/5 on both Catalog replicas...
+Catalog 1 Quantity: 5
+Catalog 2 Quantity: 5
+
+8. Hala - cache consistency benchmark (recorded terminal results)
+$ .\.venv\Scripts\python.exe -m py_compile "$perfDir\benchmark_cache_consistency.py"
+(no output; syntax compilation succeeded)
+$ .\.venv\Scripts\python.exe "$perfDir\benchmark_cache_consistency.py"
+Saved: C:\Users\User\Desktop\BazarCom\Lab2-Performance\cache_consistency_notifications.csv
+Actual updates completed: 10
+Actual updates completed: 20
+Actual updates completed: 30
+Actual updates completed: 40
+Actual updates completed: 50
+Saved: C:\Users\User\Desktop\BazarCom\Lab2-Performance\cache_consistency_updates.csv
+
+All Cache Consistency Tests PASSED
+Runs: 50
+Invalidation Average: 28.216 ms | Median: 24.339 ms
+Completion Average: 36.64 ms | Median: 27.46 ms
+Actual Update Average: 146.271 ms | Median: 121.044 ms
+First Cache MISS Average: 56.878 ms | Median: 48.88 ms
+Cache HIT Average: 34.747 ms | Median: 27.376 ms
+Catalog replicas consistent: YES
+Book 6 price restored: 35.0
+Book 6 quantity: 5
+
+NOTE: The manual notification calls (Book 7) and full update calls (Book 6)
+were different experiments; do not sum them into a claimed transaction cost.
+The omitted raw run lines are available in the associated CSVs.
