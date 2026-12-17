@@ -116,7 +116,7 @@ def complete_invalidation(book_id):
 
 
 def forward_request(service_url, path, method="GET", data=None):
-    timeout = (3, 30) if method == "POST" else (3, 10)
+    timeout = (3, 90) if method == "POST" else (3, 10)
 
     try:
         response = requests.request(
